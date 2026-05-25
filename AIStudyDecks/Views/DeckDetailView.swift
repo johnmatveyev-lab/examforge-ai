@@ -6,6 +6,10 @@ struct DeckDetailView: View {
 
     @State private var searchText = ""
     @State private var reviewPresented = false
+    @AppStorage("feature_collaborative") private var featureCollaborative = false
+    @State private var generatedShareCode: String?
+    @State private var peerAlias = ""
+    @State private var peerScore = ""
 
     private var deck: StudyDeck? {
         store.deck(id: deckID)
@@ -77,6 +81,49 @@ struct DeckDetailView: View {
                         }
                         .liquidButtonStyle(prominent: true, tint: StudyTheme.primary)
 
+                        if featureCollaborative {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Button {
+                                    generatedShareCode = store.shareDeck(deckID: deck.id)
+                                    StudyHaptics.success()
+                                } label: {
+                                    Label("Share Deck", systemImage: "square.and.arrow.up")
+                                        .font(.headline)
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .liquidButtonStyle(prominent: true, tint: .indigo)
+
+                                if let generatedShareCode {
+                                    Text("Share Code: \(generatedShareCode)")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(StudyTheme.deepInk)
+                                }
+
+                                HStack {
+                                    TextField("Peer alias", text: $peerAlias)
+                                        .textFieldStyle(.roundedBorder)
+                                    TextField("Score %", text: $peerScore)
+                                        .keyboardType(.numberPad)
+                                        .textFieldStyle(.roundedBorder)
+                                }
+
+                                Button {
+                                    if let score = Int(peerScore) {
+                                        store.savePeerQuizResult(deckID: deck.id, seed: Int(deck.id.uuidString.hashValue), userAlias: peerAlias.isEmpty ? "Peer" : peerAlias, scorePercent: max(0, min(100, score)))
+                                        peerAlias = ""
+                                        peerScore = ""
+                                        StudyHaptics.selection()
+                                    }
+                                } label: {
+                                    Label("Save Peer Quiz Result", systemImage: "person.2.badge.gearshape")
+                                        .font(.subheadline.weight(.semibold))
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .liquidButtonStyle(prominent: false, tint: .indigo)
+                            }
+                            .glassCard(radius: 22, tint: .indigo)
+                        }
+
                         SectionHeaderRow(title: "Cards", subtitle: "\(filteredCards.count) shown")
 
                         ForEach(filteredCards) { card in
@@ -87,6 +134,28 @@ struct DeckDetailView: View {
                                 Text(card.back)
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
+
+                                if let visualAid = card.visualAid, !visualAid.isEmpty {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text("Visual Aid")
+                                            .font(.caption.weight(.bold))
+                                            .foregroundStyle(.secondary)
+                                        Text(visualAid)
+                                            .font(.caption)
+                                            .foregroundStyle(StudyTheme.deepInk)
+                                    }
+                                }
+
+                                if let memoryAnchor = card.memoryPalaceAnchor, !memoryAnchor.isEmpty {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text("Memory Palace Anchor")
+                                            .font(.caption.weight(.bold))
+                                            .foregroundStyle(.secondary)
+                                        Text(memoryAnchor)
+                                            .font(.caption)
+                                            .foregroundStyle(StudyTheme.deepInk)
+                                    }
+                                }
 
                                 HStack(spacing: 8) {
                                     InfoPill(icon: "brain.head.profile", text: card.confidenceBand.rawValue)

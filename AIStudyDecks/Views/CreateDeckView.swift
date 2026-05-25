@@ -9,6 +9,7 @@ enum GenerationMode: String, CaseIterable, Identifiable {
 
 struct CreateDeckView: View {
     @EnvironmentObject private var store: StudyDeckStore
+    @AppStorage("study_is_premium") private var isPremium = false
     @State private var title = ""
     @State private var subject = ""
     @State private var notes = ""
@@ -29,7 +30,7 @@ struct CreateDeckView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         LiquidHero(
                             title: "AI Deck Builder",
-                            subtitle: "Generate topic decks or full practice exams with instant quiz review.",
+                            subtitle: isPremium ? "Generate adaptive decks and premium practice exams." : "Generate decks and starter exams in the free plan.",
                             icon: "wand.and.stars",
                             tint: StudyTheme.primary
                         )
@@ -75,7 +76,7 @@ struct CreateDeckView: View {
 
                             Stepper(
                                 value: $count,
-                                in: mode == .exam ? 20...60 : 6...40,
+                                in: mode == .exam ? 20...(isPremium ? 60 : 30) : 6...(isPremium ? 40 : 20),
                                 step: mode == .exam ? 5 : 2
                             ) {
                                 Text(mode == .exam ? "Questions: \(count)" : "Cards: \(count)")
@@ -87,6 +88,14 @@ struct CreateDeckView: View {
                             }
                         }
                         .glassCard(radius: 28, tint: StudyTheme.accent)
+
+                        if !isPremium {
+                            Text("Free plan: up to 20 cards per deck and 30 exam questions.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .glassCard(radius: 18, tint: .yellow)
+                        }
 
                         Button {
                             StudyHaptics.tap()
@@ -139,10 +148,11 @@ struct CreateDeckView: View {
                 generationContext = notesText
             }
 
+            let effectiveCount = mode == .exam ? min(count, isPremium ? 60 : 30) : min(count, isPremium ? 40 : 20)
             let cards = try await generator.generateCards(
                 topic: subjectText,
                 context: generationContext,
-                count: count,
+                count: effectiveCount,
                 difficulty: difficulty
             )
             store.createDeck(

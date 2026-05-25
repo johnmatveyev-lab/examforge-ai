@@ -21,6 +21,7 @@
 		80F55FEDE965E301DE75C7E5 /* StudyDeckStore+Preview.swift in Sources */ = {isa = PBXBuildFile; fileRef = B52E4729199389F14A8634B2 /* StudyDeckStore+Preview.swift */; };
 		8D1B0F12100D74C3FABDA16D /* StudyDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E72A703A12450ABDB0F3044 /* StudyDesignSystem.swift */; };
 		B1880E83C9D94C7EACAEF86F /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B6036716622CF7C18BBFAB6 /* SettingsView.swift */; };
+		C7439A96D00A5C3C05FC98BD /* FeatureFlags.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5175C0D65F8D8F5CB85C8BB /* FeatureFlags.swift */; };
 		E0610ABE07C66907464C4D7B /* AIStudyDecksApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B13FD65C8B2CCCBA2CE47FBD /* AIStudyDecksApp.swift */; };
 		E19E850B016B073BE9B9CE3D /* CardGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8598F3D5F4D9442FD8984522 /* CardGenerator.swift */; };
 		EDD0C3BD161D1D5A7F29824C /* CreateDeckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50CCDBA9BFB7D688C80D114A /* CreateDeckView.swift */; };
@@ -59,6 +60,7 @@
 		B52E4729199389F14A8634B2 /* StudyDeckStore+Preview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StudyDeckStore+Preview.swift"; sourceTree = "<group>"; };
 		B9AD6BD8E8638B3512ED4835 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		BCFAD7D903D6CF57B89DCF92 /* StudyModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyModels.swift; sourceTree = "<group>"; };
+		E5175C0D65F8D8F5CB85C8BB /* FeatureFlags.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureFlags.swift; sourceTree = "<group>"; };
 		F611CBDB21C8CA27087DDDD8 /* GeminiCardGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeminiCardGenerator.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -156,6 +158,7 @@
 			isa = PBXGroup;
 			children = (
 				8598F3D5F4D9442FD8984522 /* CardGenerator.swift */,
+				E5175C0D65F8D8F5CB85C8BB /* FeatureFlags.swift */,
 				F611CBDB21C8CA27087DDDD8 /* GeminiCardGenerator.swift */,
 				2B2625C5EFE1CEAC715A4925 /* StudyDeckStore.swift */,
 				B52E4729199389F14A8634B2 /* StudyDeckStore+Preview.swift */,
@@ -263,6 +266,7 @@
 				EDD0C3BD161D1D5A7F29824C /* CreateDeckView.swift in Sources */,
 				5B81784268D34D2343A101BA /* DeckDetailView.swift in Sources */,
 				26FE5B898D50806A9DD92139 /* DecksView.swift in Sources */,
+				C7439A96D00A5C3C05FC98BD /* FeatureFlags.swift in Sources */,
 				5AFF28AB4F354CCD34CD70AD /* GeminiCardGenerator.swift in Sources */,
 				380DF8EF6EF92C1E448C0D5A /* OnboardingView.swift in Sources */,
 				F43F4B27545A85947B4DF8AD /* ReviewSessionView.swift in Sources */,

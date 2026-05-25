@@ -77,29 +77,50 @@ struct StreakMilestone: Identifiable, Equatable {
 
 struct StudyBackground: View {
     var body: some View {
-        ZStack {
-            LinearGradient(
-                colors: [
-                    StudyTheme.backgroundTop,
-                    StudyTheme.backgroundMid,
-                    StudyTheme.backgroundBottom
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            ZStack {
+                LinearGradient(
+                    colors: [
+                        StudyTheme.backgroundTop,
+                        StudyTheme.backgroundMid,
+                        StudyTheme.backgroundBottom
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
 
-            LinearGradient(
-                colors: [
-                    StudyTheme.primary.opacity(0.22),
-                    .clear,
-                    StudyTheme.accent.opacity(0.18)
-                ],
-                startPoint: .topTrailing,
-                endPoint: .bottomLeading
-            )
+                GeometryReader { proxy in
+                    let w = proxy.size.width
+                    let h = proxy.size.height
+                    ZStack {
+                        Circle()
+                            .fill(StudyTheme.primary.opacity(0.16))
+                            .frame(width: w * 0.62)
+                            .blur(radius: 36)
+                            .offset(x: sin(t * 0.33) * w * 0.18, y: cos(t * 0.29) * h * 0.11)
+                        Circle()
+                            .fill(StudyTheme.accent.opacity(0.18))
+                            .frame(width: w * 0.58)
+                            .blur(radius: 42)
+                            .offset(x: cos(t * 0.27 + 1.4) * w * 0.22, y: sin(t * 0.31 + 0.8) * h * 0.12)
+                    }
+                }
+                .allowsHitTesting(false)
 
-            Rectangle()
-                .fill(.ultraThinMaterial.opacity(0.45))
+                LinearGradient(
+                    colors: [
+                        StudyTheme.primary.opacity(0.22),
+                        .clear,
+                        StudyTheme.accent.opacity(0.18)
+                    ],
+                    startPoint: .topTrailing,
+                    endPoint: .bottomLeading
+                )
+
+                Rectangle()
+                    .fill(.ultraThinMaterial.opacity(0.45))
+            }
         }
         .ignoresSafeArea()
     }

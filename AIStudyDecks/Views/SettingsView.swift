@@ -7,6 +7,16 @@ struct SettingsView: View {
     let resetOnboarding: () -> Void
     @AppStorage("study_auto_shuffle_choices") private var autoShuffleChoices = true
     @AppStorage("study_show_exam_recommendation") private var showExamRecommendation = true
+    @AppStorage("study_is_premium") private var isPremium = false
+    @AppStorage("feature_active_recall") private var featureActiveRecall = false
+    @AppStorage("feature_spaced_repetition") private var featureSpacedRepetition = true
+    @AppStorage("feature_dual_coding") private var featureDualCoding = false
+    @AppStorage("feature_method_of_loci") private var featureMethodOfLoci = false
+    @AppStorage("feature_interleaved_practice") private var featureInterleavedPractice = false
+    @AppStorage("feature_pomodoro") private var featurePomodoro = false
+    @AppStorage("feature_collaborative") private var featureCollaborative = false
+    @AppStorage("feature_ai_mode") private var featureAIMode = false
+    @State private var shareCode = ""
 
     @State private var showResetProgressConfirm = false
     @State private var showDeleteDecksConfirm = false
@@ -27,6 +37,12 @@ struct SettingsView: View {
                         )
 
                         VStack(alignment: .leading, spacing: 14) {
+                            Toggle(isOn: $isPremium) {
+                                Label("Premium Plan", systemImage: "crown.fill")
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                            .tint(.yellow)
+                            .onChange(of: isPremium) { StudyHaptics.selection() }
                             Toggle(isOn: $hapticsEnabled) {
                                 Label("Haptics", systemImage: "iphone.radiowaves.left.and.right")
                                     .font(.subheadline.weight(.semibold))
@@ -64,6 +80,62 @@ struct SettingsView: View {
                             }
                         }
                         .glassCard(radius: 26, tint: StudyTheme.primary)
+
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Features Dashboard")
+                                .font(.subheadline.weight(.bold))
+                                .foregroundStyle(StudyTheme.deepInk)
+                            featureToggle("Active Recall Training", icon: "brain.head.profile", binding: $featureActiveRecall)
+                            featureToggle("Spaced Repetition Scheduling", icon: "calendar.badge.clock", binding: $featureSpacedRepetition)
+                            featureToggle("Dual Coding Integration", icon: "tablecells", binding: $featureDualCoding)
+                            featureToggle("Method of Loci Mnemonics", icon: "house.fill", binding: $featureMethodOfLoci)
+                            featureToggle("Interleaved Practice", icon: "shuffle", binding: $featureInterleavedPractice)
+                            featureToggle("Pomodoro Study Technique", icon: "timer", binding: $featurePomodoro)
+                            featureToggle("Collaborative Peer Study", icon: "person.2.fill", binding: $featureCollaborative)
+                            featureToggle("Enable AI Mode", icon: "waveform.path.ecg", binding: $featureAIMode)
+                        }
+                        .glassCard(radius: 26, tint: StudyTheme.accent)
+
+                        if featureCollaborative {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("Community Dashboard")
+                                    .font(.subheadline.weight(.bold))
+                                    .foregroundStyle(StudyTheme.deepInk)
+                                TextField("Enter share code to clone deck", text: $shareCode)
+                                    .textFieldStyle(.roundedBorder)
+                                Button {
+                                    let _ = store.cloneSharedDeck(shareCode: shareCode.uppercased())
+                                    StudyHaptics.selection()
+                                    shareCode = ""
+                                } label: {
+                                    Label("Clone Shared Deck", systemImage: "square.and.arrow.down")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .liquidButtonStyle(prominent: true, tint: StudyTheme.primary)
+
+                                if !store.sharedDecks.isEmpty {
+                                    Text("Shared Decks")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(.secondary)
+                                    ForEach(store.sharedDecks.prefix(4)) { shared in
+                                        Text("• \(shared.shareCode) · \(shared.permission)")
+                                            .font(.caption)
+                                            .foregroundStyle(StudyTheme.deepInk)
+                                    }
+                                }
+                                if !store.peerResults.isEmpty {
+                                    Text("Peer Quiz Results")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(.secondary)
+                                    ForEach(store.peerResults.prefix(4)) { result in
+                                        Text("• \(result.userAlias): \(result.scorePercent)%")
+                                            .font(.caption)
+                                            .foregroundStyle(StudyTheme.deepInk)
+                                    }
+                                }
+                            }
+                            .glassCard(radius: 26, tint: .indigo)
+                        }
 
                         Button {
                             resetOnboarding()
@@ -142,6 +214,18 @@ struct SettingsView: View {
             } message: {
                 Text("This replaces current decks with starter sample decks.")
             }
+        }
+    }
+
+    @ViewBuilder
+    private func featureToggle(_ title: String, icon: String, binding: Binding<Bool>) -> some View {
+        Toggle(isOn: binding) {
+            Label(title, systemImage: icon)
+                .font(.subheadline.weight(.semibold))
+        }
+        .tint(StudyTheme.primary)
+        .onChange(of: binding.wrappedValue) {
+            StudyHaptics.selection()
         }
     }
 }

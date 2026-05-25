@@ -58,6 +58,8 @@ struct StudyCard: Identifiable, Codable, Hashable {
     var back: String
     var choices: [String]?
     var correctAnswerIndex: Int?
+    var visualAid: String?
+    var memoryPalaceAnchor: String?
     var intervalDays: Int
     var easeFactor: Double
     var dueDate: Date
@@ -72,6 +74,8 @@ struct StudyCard: Identifiable, Codable, Hashable {
         back: String,
         choices: [String]? = nil,
         correctAnswerIndex: Int? = nil,
+        visualAid: String? = nil,
+        memoryPalaceAnchor: String? = nil,
         intervalDays: Int = 0,
         easeFactor: Double = 2.5,
         dueDate: Date = .now,
@@ -85,6 +89,8 @@ struct StudyCard: Identifiable, Codable, Hashable {
         self.back = back
         self.choices = choices
         self.correctAnswerIndex = correctAnswerIndex
+        self.visualAid = visualAid
+        self.memoryPalaceAnchor = memoryPalaceAnchor
         self.intervalDays = intervalDays
         self.easeFactor = easeFactor
         self.dueDate = dueDate
@@ -212,6 +218,39 @@ struct SubjectPerformance: Identifiable, Hashable {
         self.lastScore = lastScore
         self.id = subject.lowercased()
     }
+}
+
+struct StudySessionLog: Identifiable, Codable, Hashable {
+    let id: UUID
+    let subject: String
+    let minutes: Int
+    let accuracy: Int
+    let createdAt: Date
+
+    init(id: UUID = UUID(), subject: String, minutes: Int, accuracy: Int, createdAt: Date = .now) {
+        self.id = id
+        self.subject = subject
+        self.minutes = minutes
+        self.accuracy = accuracy
+        self.createdAt = createdAt
+    }
+}
+
+struct SharedDeckRecord: Identifiable, Codable, Hashable {
+    let id: UUID
+    let sourceDeckID: UUID
+    let shareCode: String
+    let permission: String
+    let createdAt: Date
+}
+
+struct PeerQuizResult: Identifiable, Codable, Hashable {
+    let id: UUID
+    let deckID: UUID
+    let seed: Int
+    let userAlias: String
+    let scorePercent: Int
+    let createdAt: Date
 }
 
 extension StudyDeck {

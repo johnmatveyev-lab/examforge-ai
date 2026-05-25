@@ -6,6 +6,8 @@ struct GeminiCardGenerator: CardGenerating {
         let back: String
         let choices: [String]?
         let correctAnswerIndex: Int?
+        let visualAid: String?
+        let memoryPalaceAnchor: String?
         let difficulty: String?
     }
 
@@ -62,6 +64,12 @@ struct GeminiCardGenerator: CardGenerating {
 
         let bucketCounts = difficultyDistribution(total: count, preferred: difficulty)
         let emphasis = difficulty.title
+        let dualCodingInstruction = FeatureFlags.dualCoding
+            ? "- Add a `visualAid` field containing either an ASCII diagram, markdown table, or an image prompt.\n"
+            : ""
+        let lociInstruction = FeatureFlags.methodOfLoci
+            ? "- Add a `memoryPalaceAnchor` field linking the concept to a familiar room/object.\n"
+            : ""
         let prompt = """
         You are creating high-quality exam flashcards.
         Topic: "\(topic)"
@@ -80,12 +88,13 @@ struct GeminiCardGenerator: CardGenerating {
           - correctAnswerIndex: integer 0..3 matching the correct choice
           - back: a correct concise explanation (1-4 sentences)
           - difficulty: one of ["beginner","intermediate","advanced"]
+        \(dualCodingInstruction)\(lociInstruction)
         - Avoid placeholders, templates, and meta commentary.
         - Keep questions specific and testable.
 
         Return only valid JSON as an array:
         [
-          {"front":"...", "choices":["...","...","...","..."], "correctAnswerIndex":1, "back":"...", "difficulty":"beginner"}
+          {"front":"...", "choices":["...","...","...","..."], "correctAnswerIndex":1, "back":"...", "visualAid":"...", "memoryPalaceAnchor":"...", "difficulty":"beginner"}
         ]
         """
 
@@ -152,6 +161,8 @@ struct GeminiCardGenerator: CardGenerating {
                 back: $0.back.trimmingCharacters(in: .whitespacesAndNewlines),
                 choices: $0.choices?.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) },
                 correctAnswerIndex: $0.correctAnswerIndex,
+                visualAid: $0.visualAid?.trimmingCharacters(in: .whitespacesAndNewlines),
+                memoryPalaceAnchor: $0.memoryPalaceAnchor?.trimmingCharacters(in: .whitespacesAndNewlines),
                 dueDate: .now
             )
         }

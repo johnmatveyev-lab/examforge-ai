@@ -15,6 +15,16 @@ struct ReviewSessionView: View {
     @State private var sessionCorrect = 0
     @State private var sessionWrong = 0
     @AppStorage("study_auto_shuffle_choices") private var autoShuffleChoices = true
+    @AppStorage("feature_active_recall") private var featureActiveRecall = false
+    @AppStorage("feature_pomodoro") private var featurePomodoro = false
+    @AppStorage("feature_ai_mode") private var featureAIMode = false
+    @State private var choicesRevealed = false
+    @State private var sessionStart = Date()
+    @State private var focusSeconds = 25 * 60
+    @State private var breakSeconds = 5 * 60
+    @State private var inBreak = false
+    @State private var timerPaused = false
+    @State private var timerTask: Task<Void, Never>?
 
     private var deckTitle: String {
         store.deck(id: deckID)?.title ?? "Review"
@@ -55,6 +65,27 @@ struct ReviewSessionView: View {
         }
         .onAppear {
             dueCards = store.dueCards(for: deckID)
+            sessionStart = .now
+            choicesRevealed = !featureActiveRecall
+            if featurePomodoro {
+                startPomodoroTimer()
+            }
+        }
+        .onDisappear {
+            timerTask?.cancel()
+            let minutes = max(1, Int(Date().timeIntervalSince(sessionStart) / 60))
+            if featureAIMode {
+                store.logStudySession(subject: store.deck(id: deckID)?.subject ?? "General", minutes: minutes, accuracy: sessionAccuracy)
+            }
+            if completed {
+                store.logExamAttempt(
+                    deckID: deckID,
+                    subject: store.deck(id: deckID)?.subject ?? "General",
+                    totalQuestions: dueCards.count,
+                    correctAnswers: sessionCorrect,
+                    durationSeconds: Int(Date().timeIntervalSince(sessionStart))
+                )
+            }
         }
     }
 
@@ -114,6 +145,18 @@ struct ReviewSessionView: View {
                     .font(.system(.title3, design: .rounded).weight(.semibold))
                     .foregroundStyle(StudyTheme.deepInk)
 
+                if featureActiveRecall && !choicesRevealed {
+                    Button {
+                        choicesRevealed = true
+                        StudyHaptics.selection()
+                    } label: {
+                        Label("Reveal Answers", systemImage: "eye.fill")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .liquidButtonStyle(prominent: true, tint: StudyTheme.accent)
+                }
+
                 ForEach(Array(resolvedChoices(for: card).enumerated()), id: \.offset) { index, choice in
                     Button {
                         selectChoice(index: index, for: card)
@@ -144,7 +187,9 @@ struct ReviewSessionView: View {
                         .background(choiceBackground(index: index, card: card), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                     .buttonStyle(.plain)
-                    .disabled(answerEvaluated)
+                    .disabled(answerEvaluated || (featureActiveRecall && !choicesRevealed))
+                    .opacity(featureActiveRecall && !choicesRevealed ? 0.32 : 1.0)
+                    .blur(radius: featureActiveRecall && !choicesRevealed ? 6 : 0)
                 }
 
                 if answerEvaluated {
@@ -172,6 +217,27 @@ struct ReviewSessionView: View {
             }
         }
         .padding(16)
+        .overlay(alignment: .topTrailing) {
+            if featurePomodoro {
+                VStack(alignment: .trailing, spacing: 6) {
+                    Text(inBreak ? "Break" : "Focus")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Text(formatTime(inBreak ? breakSeconds : focusSeconds))
+                        .font(.headline.monospacedDigit().weight(.bold))
+                        .foregroundStyle(StudyTheme.deepInk)
+                    Button(timerPaused ? "Resume" : "Pause") {
+                        timerPaused.toggle()
+                        StudyHaptics.selection()
+                    }
+                    .font(.caption.weight(.semibold))
+                    .liquidButtonStyle(tint: StudyTheme.primary)
+                }
+                .padding(10)
+                .glassCard(radius: 16, tint: .white)
+                .padding(.top, 4)
+            }
+        }
     }
 
     private func selectChoice(index: Int, for card: StudyCard) {
@@ -193,6 +259,7 @@ struct ReviewSessionView: View {
     private func moveToNextCard() {
         selectedChoiceIndex = nil
         answerEvaluated = false
+        choicesRevealed = !featureActiveRecall
         if cardIndex + 1 >= dueCards.count {
             withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) {
                 completed = true
@@ -260,6 +327,39 @@ struct ReviewSessionView: View {
         let displayed = stableShuffledChoices(for: card, choices: choices)
         let answer = choices[storedIndex]
         return displayed.firstIndex(of: answer) ?? 0
+    }
+
+    private func startPomodoroTimer() {
+        timerTask?.cancel()
+        timerTask = Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                if timerPaused { continue }
+                await MainActor.run {
+                    if inBreak {
+                        breakSeconds -= 1
+                        if breakSeconds <= 0 {
+                            inBreak = false
+                            breakSeconds = 5 * 60
+                            focusSeconds = 25 * 60
+                            StudyHaptics.milestone()
+                        }
+                    } else {
+                        focusSeconds -= 1
+                        if focusSeconds <= 0 {
+                            inBreak = true
+                            StudyHaptics.success()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func formatTime(_ seconds: Int) -> String {
+        let minutes = max(0, seconds) / 60
+        let remaining = max(0, seconds) % 60
+        return String(format: "%02d:%02d", minutes, remaining)
     }
 }
 

@@ -3,6 +3,7 @@ import SwiftUI
 struct StudyProgressView: View {
     @EnvironmentObject private var store: StudyDeckStore
     @AppStorage("study_show_exam_recommendation") private var showExamRecommendation = true
+    @AppStorage("feature_ai_mode") private var featureAIMode = false
 
     private var strongestDecks: [StudyDeck] {
         store.decks.sorted { $0.retentionRate > $1.retentionRate }
@@ -30,6 +31,13 @@ struct StudyProgressView: View {
                             MetricCard(icon: "star.fill", title: "Favorites", value: "\(store.favoriteDeckCount)", color: .yellow)
                         }
 
+                        if featureAIMode {
+                            HStack(spacing: 10) {
+                                MetricCard(icon: "bolt.fill", title: "Current Streak", value: "\(store.currentStreak)", color: .orange)
+                                MetricCard(icon: "trophy.fill", title: "Longest", value: "\(store.longestStreak)", color: .yellow)
+                            }
+                        }
+
                         MetricCard(
                             icon: "calendar.badge.clock",
                             title: "Studied Today",
@@ -52,6 +60,48 @@ struct StudyProgressView: View {
                                 }
                             }
                             .glassCard(radius: 24, tint: .green)
+                        }
+
+                        if featureAIMode {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Label("AI Recommendation", systemImage: "waveform.path.ecg")
+                                    .font(.headline.weight(.semibold))
+                                    .foregroundStyle(StudyTheme.deepInk)
+                                Text(store.aiRecommendation)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .glassCard(radius: 24, tint: .indigo)
+                        }
+
+                        if !store.subjectPerformance.isEmpty {
+                            SectionHeaderRow(title: "Exam Attempts", subtitle: "Average score by subject")
+                            ForEach(store.subjectPerformance) { row in
+                                VStack(alignment: .leading, spacing: 8) {
+                                    HStack {
+                                        Text(row.subject)
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(StudyTheme.deepInk)
+                                        Spacer()
+                                        Text("Avg \(row.averageScore)%")
+                                            .font(.caption.weight(.bold))
+                                            .foregroundStyle(StudyTheme.deepInk)
+                                    }
+                                    GeometryReader { proxy in
+                                        let width = max(proxy.size.width * (Double(row.averageScore) / 100.0), 8)
+                                        ZStack(alignment: .leading) {
+                                            Capsule().fill(.white.opacity(0.35))
+                                            Capsule().fill(LinearGradient(colors: [.indigo, .blue], startPoint: .leading, endPoint: .trailing))
+                                                .frame(width: width)
+                                        }
+                                    }
+                                    .frame(height: 10)
+                                    Text("Best \(row.bestScore)% • Last \(row.lastScore)% • \(row.attempts) attempts")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .glassCard(radius: 20, tint: .indigo)
+                            }
                         }
 
                         SectionHeaderRow(title: "Mastery", subtitle: "Top performing decks")
