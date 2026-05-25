@@ -1,6 +1,6 @@
 import Foundation
 
-struct GeminiCardGenerator: CardGenerating {
+struct NvidiaCardGenerator: CardGenerating {
     private struct RawCard: Codable {
         let front: String
         let back: String
@@ -12,43 +12,50 @@ struct GeminiCardGenerator: CardGenerating {
     }
 
     private struct RequestBody: Codable {
-        struct Content: Codable {
-            struct Part: Codable {
-                let text: String
-            }
-            let parts: [Part]
+        struct Message: Codable {
+            let role: String
+            let content: String
         }
-        let contents: [Content]
+        let model: String
+        let messages: [Message]
+        let temperature: Double
+        let max_tokens: Int
     }
 
     private struct ResponseBody: Codable {
         struct APIError: Codable {
             let message: String?
         }
-        struct Candidate: Codable {
-            struct Content: Codable {
-                struct Part: Codable {
-                    let text: String?
-                }
-                let parts: [Part]?
+        struct Choice: Codable {
+            struct Message: Codable {
+                let content: String?
             }
-            let content: Content?
+            let message: Message?
         }
-        let candidates: [Candidate]?
+        let choices: [Choice]?
         let error: APIError?
     }
 
     private let apiKey: String?
-    private let model: String
+    private let defaultModel: String
+    private let deckModelChain: [String]
+    private let examModelChain: [String]
+    private let baseURL: String
     private let session: URLSession
 
     init(
-        apiKey: String? = GeminiCardGenerator.resolveAPIKey(),
-        model: String = GeminiCardGenerator.resolveModel(),
+        apiKey: String? = NvidiaCardGenerator.resolveAPIKey(),
+        model: String = NvidiaCardGenerator.resolveModel(),
+        deckModelChain: [String] = NvidiaCardGenerator.resolveDeckModelChain(),
+        examModelChain: [String] = NvidiaCardGenerator.resolveExamModelChain(),
+        baseURL: String = NvidiaCardGenerator.resolveBaseURL(),
         session: URLSession = .shared
     ) {
         self.apiKey = apiKey
-        self.model = model
+        self.defaultModel = model
+        self.deckModelChain = deckModelChain
+        self.examModelChain = examModelChain
+        self.baseURL = baseURL
         self.session = session
     }
 
@@ -98,7 +105,7 @@ struct GeminiCardGenerator: CardGenerating {
         ]
         """
 
-        let urlString = "https://generativelanguage.googleapis.com/v1beta/models/\(model):generateContent?key=\(apiKey)"
+        let urlString = baseURL
         guard let url = URL(string: urlString) else {
             throw URLError(.badURL)
         }
@@ -106,27 +113,43 @@ struct GeminiCardGenerator: CardGenerating {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(
-            RequestBody(contents: [.init(parts: [.init(text: prompt)])])
-        )
+        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        let chain = modelChain(for: context)
+        var lastError: Error?
 
-        let (data, response) = try await session.data(for: request)
-        if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-            let apiError = try? JSONDecoder().decode(ResponseBody.self, from: data).error?.message
-            throw CardGenerationError.providerError(apiError ?? "Gemini API error (\(http.statusCode)).")
-        }
-        let decoded = try JSONDecoder().decode(ResponseBody.self, from: data)
-        if let message = decoded.error?.message, !message.isEmpty {
-            throw CardGenerationError.providerError(message)
-        }
-        guard
-            let text = decoded.candidates?.first?.content?.parts?.first?.text,
-            !text.isEmpty
-        else {
-            throw CardGenerationError.emptyResponse
+        for candidateModel in chain {
+            do {
+                request.httpBody = try JSONEncoder().encode(
+                    RequestBody(
+                        model: candidateModel,
+                        messages: [.init(role: "user", content: prompt)],
+                        temperature: 0.2,
+                        max_tokens: 4000
+                    )
+                )
+
+                let (data, response) = try await session.data(for: request)
+                if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+                    let apiError = try? JSONDecoder().decode(ResponseBody.self, from: data).error?.message
+                    throw CardGenerationError.providerError(apiError ?? "NVIDIA API error (\(http.statusCode)) on model \(candidateModel).")
+                }
+                let decoded = try JSONDecoder().decode(ResponseBody.self, from: data)
+                if let message = decoded.error?.message, !message.isEmpty {
+                    throw CardGenerationError.providerError("\(message) [model: \(candidateModel)]")
+                }
+                guard
+                    let text = decoded.choices?.first?.message?.content,
+                    !text.isEmpty
+                else {
+                    throw CardGenerationError.emptyResponse
+                }
+                return try parseCards(from: text, count: count, expected: bucketCounts)
+            } catch {
+                lastError = error
+            }
         }
 
-        return try parseCards(from: text, count: count, expected: bucketCounts)
+        throw lastError ?? CardGenerationError.providerError("All NVIDIA models in fallback chain failed.")
     }
 
     private func parseCards(from text: String, count: Int, expected: DifficultyDistribution) throws -> [StudyCard] {
@@ -251,20 +274,83 @@ struct GeminiCardGenerator: CardGenerating {
     }
 
     private static func resolveAPIKey() -> String? {
-        let env = ProcessInfo.processInfo.environment["GEMINI_API_KEY"]
+        let env = ProcessInfo.processInfo.environment["NVIDIA_API_KEY"]
         if let env, !env.isEmpty { return env }
-        let plist = Bundle.main.object(forInfoDictionaryKey: "GEMINI_API_KEY") as? String
+        let plist = Bundle.main.object(forInfoDictionaryKey: "NVIDIA_API_KEY") as? String
         if let plist, !plist.isEmpty { return plist }
+        let local = UserDefaults.standard.string(forKey: "nvidia_api_key")
+        if let local, !local.isEmpty { return local }
         return nil
     }
 
-    private static func resolveModel() -> String {
-        if let env = ProcessInfo.processInfo.environment["GEMINI_MODEL"], !env.isEmpty {
+    private static func resolveBaseURL() -> String {
+        if let env = ProcessInfo.processInfo.environment["NVIDIA_BASE_URL"], !env.isEmpty {
             return env
         }
-        if let plist = Bundle.main.object(forInfoDictionaryKey: "GEMINI_MODEL") as? String, !plist.isEmpty {
+        if let plist = Bundle.main.object(forInfoDictionaryKey: "NVIDIA_BASE_URL") as? String, !plist.isEmpty {
             return plist
         }
-        return "gemini-1.5-flash"
+        if let local = UserDefaults.standard.string(forKey: "nvidia_base_url"), !local.isEmpty {
+            return local
+        }
+        return "https://integrate.api.nvidia.com/v1/chat/completions"
+    }
+
+    private static func resolveModel() -> String {
+        if let env = ProcessInfo.processInfo.environment["NVIDIA_MODEL"], !env.isEmpty {
+            return env
+        }
+        if let plist = Bundle.main.object(forInfoDictionaryKey: "NVIDIA_MODEL") as? String, !plist.isEmpty {
+            return plist
+        }
+        if let local = UserDefaults.standard.string(forKey: "nvidia_model"), !local.isEmpty {
+            return local
+        }
+        return "meta/llama-3.1-70b-instruct"
+    }
+
+    private static func resolveDeckModelChain() -> [String] {
+        let configured = UserDefaults.standard.string(forKey: "nvidia_models_deck")
+        let env = ProcessInfo.processInfo.environment["NVIDIA_MODELS_DECK"]
+        let raw = configured ?? env ?? ""
+        let parsed = raw
+            .split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        if !parsed.isEmpty { return parsed }
+        return [
+            "deepseek-ai/deepseek-v4-flash",
+            "meta/llama-3.1-70b-instruct",
+            "nvidia/llama-3.3-nemotron-super-49b-v1.5"
+        ]
+    }
+
+    private static func resolveExamModelChain() -> [String] {
+        let configured = UserDefaults.standard.string(forKey: "nvidia_models_exam")
+        let env = ProcessInfo.processInfo.environment["NVIDIA_MODELS_EXAM"]
+        let raw = configured ?? env ?? ""
+        let parsed = raw
+            .split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        if !parsed.isEmpty { return parsed }
+        return [
+            "nvidia/llama-3.3-nemotron-super-49b-v1.5",
+            "meta/llama-3.1-70b-instruct",
+            "deepseek-ai/deepseek-v4-flash"
+        ]
+    }
+
+    private func modelChain(for context: String) -> [String] {
+        let lower = context.lowercased()
+        let isExam = lower.contains("practice exam") || lower.contains("full subject-specific practice exam")
+        let chain = (isExam ? examModelChain : deckModelChain)
+        let fallback = [defaultModel]
+        let merged = (chain + fallback).filter { !$0.isEmpty }
+        var seen = Set<String>()
+        return merged.filter { seen.insert($0).inserted }
     }
 }
+
+@available(*, deprecated, message: "Use NvidiaCardGenerator")
+typealias GeminiCardGenerator = NvidiaCardGenerator

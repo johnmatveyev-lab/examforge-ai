@@ -16,6 +16,11 @@ struct SettingsView: View {
     @AppStorage("feature_pomodoro") private var featurePomodoro = false
     @AppStorage("feature_collaborative") private var featureCollaborative = false
     @AppStorage("feature_ai_mode") private var featureAIMode = false
+    @AppStorage("nvidia_api_key") private var nvidiaAPIKey = ""
+    @AppStorage("nvidia_base_url") private var nvidiaBaseURL = "https://integrate.api.nvidia.com/v1/chat/completions"
+    @AppStorage("nvidia_model") private var nvidiaModel = "meta/llama-3.1-70b-instruct"
+    @AppStorage("nvidia_models_deck") private var nvidiaDeckModels = "deepseek-ai/deepseek-v4-flash,meta/llama-3.1-70b-instruct,nvidia/llama-3.3-nemotron-super-49b-v1.5"
+    @AppStorage("nvidia_models_exam") private var nvidiaExamModels = "nvidia/llama-3.3-nemotron-super-49b-v1.5,meta/llama-3.1-70b-instruct,deepseek-ai/deepseek-v4-flash"
     @State private var shareCode = ""
 
     @State private var showResetProgressConfirm = false
@@ -95,6 +100,34 @@ struct SettingsView: View {
                             featureToggle("Enable AI Mode", icon: "waveform.path.ecg", binding: $featureAIMode)
                         }
                         .glassCard(radius: 26, tint: StudyTheme.accent)
+
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("AI Provider: NVIDIA")
+                                .font(.subheadline.weight(.bold))
+                                .foregroundStyle(StudyTheme.deepInk)
+                            SecureField("NVIDIA API Key", text: $nvidiaAPIKey)
+                                .textFieldStyle(.roundedBorder)
+                            TextField("NVIDIA Base URL", text: $nvidiaBaseURL)
+                                .textFieldStyle(.roundedBorder)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                            TextField("NVIDIA Model", text: $nvidiaModel)
+                                .textFieldStyle(.roundedBorder)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                            TextField("Deck Fallback Models (comma-separated)", text: $nvidiaDeckModels)
+                                .textFieldStyle(.roundedBorder)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                            TextField("Exam Fallback Models (comma-separated)", text: $nvidiaExamModels)
+                                .textFieldStyle(.roundedBorder)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                            Text("Used for AI deck and practice exam generation.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .glassCard(radius: 26, tint: .indigo)
 
                         if featureCollaborative {
                             VStack(alignment: .leading, spacing: 10) {
